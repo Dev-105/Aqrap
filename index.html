@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-mode="dark" data-shine="soft" data-bg="aurora" data-finish="glass" data-motion="full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, interactive-widget=resizes-content">
+  <title>AQRAP BANK</title>
+  <meta name="description" content="تدبير مال المنتوجات: الساعات والإكسسوارات">
+  <meta name="theme-color" content="#07090E">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AQRAP BANK">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
+  <link rel="icon" type="image/png" href="icons/favicon.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <!-- apply the saved theme before first paint (no flash) -->
+  <script>try{var t=JSON.parse(localStorage.getItem('aq-theme'));if(t){var r=document.documentElement;for(var k in t.vars)r.style.setProperty(k,t.vars[k]);for(var d in t.data)r.dataset[d]=t.data[d];document.querySelector('meta[name=theme-color]').content=t.vars['--bg'];}}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- animated background layers -->
+  <div class="bg-layer" aria-hidden="true">
+    <div class="blob b1"></div><div class="blob b2"></div>
+    <div class="bg-dial" id="bgDial"></div>
+    <div class="grain"></div>
+  </div>
+
+  <!-- ===== Lock screen ===== -->
+  <div id="lock" class="lock" hidden>
+    <div class="lock-emblem" data-emblem></div>
+    <div class="wordmark big">AQRAP<span>BANK</span></div>
+    <p class="muted">التطبيق مقفل</p>
+    <button class="btn gold" id="unlockBtn"><i data-ic="fingerprint"></i>فتح التطبيق</button>
+  </div>
+
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-emblem" data-emblem></div>
+        <div class="wordmark">AQRAP<span>BANK</span></div>
+      </div>
+      <div class="top-actions">
+        <button class="sync-pill" id="syncPill" title="حالة المزامنة"><span class="dot"></span><span class="txt">محلي</span></button>
+        <button class="icon-btn" data-go="history" aria-label="السجل" data-ic="list"></button>
+        <button class="icon-btn" data-go="settings" aria-label="الإعدادات" data-ic="settings"></button>
+      </div>
+    </header>
+
+    <main>
+      <!-- ===== Home ===== -->
+      <section class="view active" id="view-home">
+        <div class="card-wrap">
+          <div class="glass-orbs" aria-hidden="true"><i class="orb o1"></i><i class="orb o2"></i></div>
+          <div class="card-ring" aria-hidden="true"><i></i></div>
+          <div class="card3d" id="balanceCard">
+            <div class="card-finish"></div>
+            <div class="card-shine"></div>
+            <div class="sparkles" id="sparkles"></div>
+            <div class="card-watermark" data-emblem></div>
+            <div class="card-top">
+              <span class="card-label">الرصيد الحالي</span>
+              <span class="chip-gold" aria-hidden="true"></span>
+            </div>
+            <div class="balance" id="balance">0.00</div>
+            <div class="card-bottom">
+              <div><small>إيداعات الشهر</small><b class="c-in" id="monthIn">0.00</b></div>
+              <div><small>سحوبات الشهر</small><b class="c-out" id="monthOut">0.00</b></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions three">
+          <button class="action sale" data-add="sale"><span class="a-ic" data-ic="tag"></span><span>بيع</span></button>
+          <button class="action in" data-add="in"><span class="a-ic" data-ic="in"></span><span>إيداع</span></button>
+          <button class="action out" data-add="out"><span class="a-ic" data-ic="out"></span><span>سحب</span></button>
+        </div>
+        <div id="homeAlerts"></div>
+
+        <div class="install-banner" id="installBanner" hidden>
+          <img src="icons/icon-96.png" alt="">
+          <div><b>ثبّت AQRAP BANK</b><small>استعمله كتطبيق على هاتفك، حتى بدون إنترنت</small></div>
+          <button class="btn small gold" id="installBtn">تثبيت</button>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3><i data-ic="chart"></i>أين ذهب المال هذا الشهر</h3></div>
+          <div id="reasonBars" class="bars"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h3><i data-ic="clock"></i>آخر العمليات</h3>
+            <button class="link" data-go="history">عرض الكل</button>
+          </div>
+          <div id="recentList" class="tx-list"></div>
+        </div>
+      </section>
+
+      <!-- ===== History ===== -->
+      <section class="view" id="view-history">
+        <div class="search"><i data-ic="search"></i><input id="search" type="search" placeholder="ابحث في كل الأشهر: سبب، وصف، مبلغ" enterkeyhint="search"></div>
+        <div class="month-strip" id="monthStrip"></div>
+        <div class="filters" id="filters">
+          <button class="fchip active" data-f="all">الكل</button>
+          <button class="fchip" data-f="in">إيداع</button>
+          <button class="fchip" data-f="out">سحب</button>
+          <button class="fchip" data-f="deleted">المحذوفة</button>
+        </div>
+        <div class="month-summary" id="monthSummary"></div>
+        <div id="historyList"></div>
+      </section>
+
+      <!-- ===== Stock ===== -->
+      <section class="view" id="view-stock">
+        <div class="kpi-row" id="stockKpis"></div>
+        <div class="search"><i data-ic="search"></i><input id="stockSearch" type="search" placeholder="ابحث عن منتوج في كل الأصناف" enterkeyhint="search"></div>
+        <div class="crumbs" id="crumbs"></div>
+        <div id="stockList"></div>
+        <div class="row stock-actions">
+          <button class="btn ghost" id="addNode"><i data-ic="plus"></i>صنف جديد</button>
+          <button class="btn gold" id="addProduct"><i data-ic="plus"></i>منتوج جديد</button>
+        </div>
+      </section>
+
+      <!-- ===== Credits ===== -->
+      <section class="view" id="view-credits">
+        <div class="credit-hero" id="creditHero"></div>
+        <div class="filters" id="creditFilters">
+          <button class="fchip active" data-cf="open">مفتوحة</button>
+          <button class="fchip" data-cf="late">متأخرة</button>
+          <button class="fchip" data-cf="paid">مسددة</button>
+          <button class="fchip" data-cf="people">الزبناء</button>
+        </div>
+        <div class="search"><i data-ic="search"></i><input id="creditSearch" type="search" placeholder="ابحث عن زبون" enterkeyhint="search"></div>
+        <div id="creditList"></div>
+        <button class="btn ghost" id="addCredit"><i data-ic="plus"></i>تسجيل كريدي قديم (بدون بيع)</button>
+      </section>
+
+      <!-- ===== Stats ===== -->
+      <section class="view" id="view-stats">
+        <div class="seg sm stat-period" id="statPeriod">
+          <button data-p="month" class="active">هذا الشهر</button><button data-p="3m">3 أشهر</button><button data-p="year">12 شهر</button><button data-p="all">الكل</button>
+        </div>
+        <div id="statsBody"></div>
+      </section>
+
+      <!-- ===== Settings hub ===== -->
+      <section class="view" id="view-settings">
+        <div class="set-hero">
+          <div class="h-emb" data-emblem></div>
+          <div><b>AQRAP BANK</b><small><span class="dot" id="heroDot"></span><span id="heroLine">هذا الهاتف · محلي</span></small></div>
+        </div>
+        <div class="menu">
+          <button class="menu-item" data-go="set-appearance"><span class="mi-ic" data-ic="palette"></span><span class="mi-t"><b>المظهر</b><small id="miAppearance">الثيمات، البريق، الخلفية، البطاقة</small></span><i data-ic="chev"></i></button>
+          <button class="menu-item" data-go="set-reasons"><span class="mi-ic c5" data-ic="tag"></span><span class="mi-t"><b>الأسباب</b><small id="miReasons">أسباب الإيداع والسحب وأيقوناتها</small></span><i data-ic="chev"></i></button>
+        </div>
+        <div class="menu">
+          <button class="menu-item" data-go="set-sync"><span class="mi-ic c2" data-ic="cloud"></span><span class="mi-t"><b>المزامنة والإشعارات</b><small id="miSync">محلي</small></span><i data-ic="chev"></i></button>
+          <button class="menu-item" data-go="set-security"><span class="mi-ic c4" data-ic="lock"></span><span class="mi-t"><b>الأمان</b><small id="miSecurity">رمز PIN والبصمة وقفل التطبيق</small></span><i data-ic="chev"></i></button>
+          <button class="menu-item" data-go="set-data"><span class="mi-ic c3" data-ic="download"></span><span class="mi-t"><b>النسخ الاحتياطي والبيانات</b><small>تحميل نسخة، Excel، استيراد، Drive</small></span><i data-ic="chev"></i></button>
+        </div>
+        <div class="menu">
+          <button class="menu-item" data-go="set-general"><span class="mi-ic c6" data-ic="user"></span><span class="mi-t"><b>عام</b><small id="miGeneral">اسم الهاتف والعملة</small></span><i data-ic="chev"></i></button>
+        </div>
+        <p class="footer-note">AQRAP BANK · v2.0 · <span id="devId"></span></p>
+      </section>
+
+      <section class="view sub" id="view-set-appearance">
+        <div class="sub-head"><button class="back" data-back aria-label="رجوع" data-ic="back"></button><h2>المظهر</h2></div>
+        <div class="panel">
+          <div class="panel-head"><h3><i data-ic="palette"></i>الثيمات</h3><span class="badge" id="themeName"></span></div>
+          <div class="theme-grid" id="themeGrid"></div>
+          <button class="btn ghost img-theme-btn" id="imgThemeBtn"><i data-ic="image"></i>إنشاء ثيم من صورة</button>
+          <input type="file" id="imgThemeFile" accept="image/*" hidden>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3><i data-ic="sparkle"></i>اللمسات</h3></div>
+          <div class="opt"><span><i data-ic="sparkle"></i>البريق</span>
+            <div class="seg sm" data-opt="shine"><button data-v="off">بدون</button><button data-v="soft">ناعم</button><button data-v="max">مبهر</button></div></div>
+          <div class="opt"><span><i data-ic="image"></i>الخلفية</span>
+            <div class="seg sm" data-opt="bg"><button data-v="aurora">أورورا</button><button data-v="dial">قرص</button><button data-v="plain">سادة</button></div></div>
+          <div class="opt"><span><i data-ic="card"></i>البطاقة</span>
+            <div class="seg sm" data-opt="finish"><button data-v="glass">زجاج</button><button data-v="metal">معدن</button><button data-v="holo">هولو</button><button data-v="carbon">كربون</button></div></div>
+          <div class="opt"><span><i data-ic="bolt"></i>الحركة</span>
+            <div class="seg sm" data-opt="motion"><button data-v="full">كاملة</button><button data-v="reduced">مخففة</button></div></div>
+        </div>
+      </section>
+      <section class="view sub" id="view-set-reasons">
+        <div class="sub-head"><button class="back" data-back aria-label="رجوع" data-ic="back"></button><h2>الأسباب</h2></div>
+        <div class="panel">
+          <div class="seg" id="reasonSeg"><button class="active" data-t="out">أسباب السحب</button><button data-t="in">أسباب الإيداع</button></div>
+          <div class="reason-add">
+            <button class="icon-pick" id="iconPickBtn" aria-label="اختر أيقونة"></button>
+            <input id="newReason" class="input" placeholder="سبب جديد، مثال: إعلانات ممولة" maxlength="40">
+            <button class="btn gold square" id="addReasonBtn" aria-label="إضافة" data-ic="plus"></button>
+          </div>
+          <div class="icon-grid" id="iconGrid" hidden></div>
+          <div id="reasonManage" class="reason-manage"></div>
+        </div>
+      </section>
+      <section class="view sub" id="view-set-sync">
+        <div class="sub-head"><button class="back" data-back aria-label="رجوع" data-ic="back"></button><h2>المزامنة والإشعارات</h2></div>
+        <div class="panel">
+          <div class="panel-head"><h3><i data-ic="cloud"></i>Google Drive</h3><span class="badge" id="syncBadge">محلي</span></div>
+          <p class="hint">بدون رابط، كل البيانات تبقى على هذا الهاتف فقط. ضع رابط <b>Apps Script</b> لتفعيل المزامنة: كل الهواتف التي تضع نفس الرابط تشترك في نفس الحساب.</p>
+          <label class="field"><span>رابط Apps Script (ينتهي بـ /exec)</span><input id="setUrl" dir="ltr" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec"></label>
+          <label class="field"><span>مفتاح المزامنة (اختياري)</span><input id="setKey" dir="ltr" placeholder="نفس SECRET في السكريبت"></label>
+          <div class="row">
+            <button class="btn gold" id="saveSync"><i data-ic="check"></i>حفظ وتفعيل</button>
+            <button class="btn ghost" id="syncNow"><i data-ic="sync"></i>مزامنة الآن</button>
+          </div>
+          <button class="btn ghost" id="copyScript"><i data-ic="copy"></i>نسخ السكريبت</button>
+          <div class="sync-info" id="syncInfo"></div>
+          <button class="btn ghost danger-text" id="disableSync">إيقاف المزامنة (العودة للمحلي)</button>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3><i data-ic="bell"></i>إشعارات الهاتف</h3><span class="badge" id="pushBadge">غير مفعّلة</span></div>
+          <p class="hint" id="pushHint">عند إضافة أو حذف عملية من هاتف آخر يصلك إشعار فوري على هذا الهاتف، حتى والتطبيق مغلق.</p>
+          <button class="btn gold block" id="pushEnable"><i data-ic="bell"></i>تفعيل الإشعارات على هذا الهاتف</button>
+          <div class="row" id="pushActions" hidden>
+            <button class="btn ghost" id="pushTest"><i data-ic="bell"></i>إشعار تجريبي</button>
+            <button class="btn ghost danger-text" id="pushDisable"><i data-ic="x"></i>إيقاف</button>
+          </div>
+        </div>
+      </section>
+      <section class="view sub" id="view-set-security">
+        <div class="sub-head"><button class="back" data-back aria-label="رجوع" data-ic="back"></button><h2>الأمان</h2></div>
+        <div class="panel">
+          <p class="hint">الحذف النهائي وفتح التطبيق يتطلبان البصمة أو رمز PIN.</p>
+          <div class="sec-row"><span><i data-ic="hash"></i>رمز PIN</span><button class="btn small ghost" id="pinBtn">إنشاء</button></div>
+          <div class="sec-row"><span><i data-ic="fingerprint"></i>البصمة / فتح الوجه</span><button class="btn small ghost" id="bioBtn">تفعيل</button></div>
+          <label class="toggle"><input type="checkbox" id="setLock"><span></span>قفل التطبيق عند الفتح</label>
+        </div>
+      </section>
+      <section class="view sub" id="view-set-data">
+        <div class="sub-head"><button class="back" data-back aria-label="رجوع" data-ic="back"></button><h2>النسخ الاحتياطي والبيانات</h2></div>
+        <div class="panel">
+          <div class="panel-head"><h3><i data-ic="download"></i>على هذا الهاتف</h3></div>
+          <div class="row">
+            <button class="btn ghost" id="exportJson"><i data-ic="download"></i>نسخة JSON</button>
+            <button class="btn ghost" id="exportCsv"><i data-ic="list"></i>Excel (CSV)</button>
+          </div>
+          <button class="btn ghost" id="importBtn"><i data-ic="upload"></i>استيراد نسخة</button>
+          <input type="file" id="importFile" accept="application/json,.json" hidden>
+          <p class="hint">الاستيراد يدمج النسخة مع البيانات الحالية ولا يحذف شيئاً.</p>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3><i data-ic="cloud"></i>في Google Drive</h3></div>
+          <button class="btn ghost" id="driveBackup"><i data-ic="cloud"></i>إنشاء نسخة مؤرخة في Drive</button>
+          <p class="hint">يتطلب تفعيل المزامنة. تُحفظ النسخ في مجلد AQRAP BANK.</p>
+        </div>
+        <div class="panel" id="installPanel" hidden>
+          <button class="btn ghost" id="installBtn2"><i data-ic="install"></i>تثبيت التطبيق على الهاتف</button>
+        </div>
+      </section>
+      <section class="view sub" id="view-set-general">
+        <div class="sub-head"><button class="back" data-back aria-label="رجوع" data-ic="back"></button><h2>عام</h2></div>
+        <div class="panel">
+          <label class="field"><span>اسم هذا الهاتف</span><input id="setDevice" placeholder="مثال: هاتف أحمد"></label>
+          <label class="field"><span>العملة</span><input id="setCurrency" placeholder="د.م."></label>
+        </div>
+      </section>
+    </main>
+
+    <nav class="tabbar">
+      <button class="tab active" data-go="home"><i data-ic="home"></i><span>الرئيسية</span></button>
+      <button class="tab" data-go="stock"><i data-ic="package"></i><span>المخزون</span></button>
+      <button class="fab" data-add="in" aria-label="عملية جديدة" data-ic="plus"></button>
+      <button class="tab" data-go="credits"><i data-ic="users"></i><span>الكريدي</span></button>
+      <button class="tab" data-go="stats"><i data-ic="chart"></i><span>الإحصائيات</span></button>
+    </nav>
+  </div>
+
+  <!-- ===== Sheets ===== -->
+  <div class="scrim" id="scrim"></div>
+
+  <!-- deposit / withdraw / sale — same screen, slides up -->
+  <div class="sheet" id="addSheet" role="dialog" aria-modal="true">
+    <div class="grab"></div>
+    <div class="seg big" id="typeSeg">
+      <button data-t="in"><i data-ic="in"></i>إيداع / بيع</button><button data-t="out"><i data-ic="out"></i>سحب / شراء</button>
+    </div>
+
+    <div class="cart" id="cart">
+      <div class="cart-head">
+        <span><i data-ic="package"></i><b id="cartTitle">منتوجات مباعة</b><small class="muted" id="cartHint">(اختياري)</small></span>
+        <button class="link" id="cartAdd" type="button">+ منتوج</button>
+      </div>
+      <div id="cartLines"></div>
+      <div class="picker" id="picker" hidden>
+        <input id="pickSearch" class="input" placeholder="ابحث في المخزون…" autocomplete="off">
+        <div class="pick-list" id="pickList"></div>
+      </div>
+    </div>
+
+    <div class="amount-box">
+      <input id="amount" inputmode="decimal" placeholder="0.00" autocomplete="off" enterkeyhint="next">
+      <span class="cur" id="amountCur">د.م.</span>
+    </div>
+    <div class="amount-note" id="amountNote"></div>
+
+    <div class="pay" id="paySection">
+      <div class="seg sm" id="paySeg"><button data-pay="full" class="active"><i data-ic="check"></i>مدفوع كامل</button><button data-pay="credit"><i data-ic="clock"></i>كريدي</button></div>
+      <div class="credit-fields" id="creditFields" hidden>
+        <input id="crCustomer" class="input" placeholder="اسم الزبون" autocomplete="off" enterkeyhint="next">
+        <div class="reason-chips cust-chips" id="custChips"></div>
+        <input id="crPhone" class="input" inputmode="tel" placeholder="هاتف الزبون (اختياري، للتذكير عبر واتساب)" autocomplete="off">
+        <div class="two">
+          <label class="field"><span>المدفوع الآن</span><input id="crPaid" class="input" inputmode="decimal" placeholder="0.00"></label>
+          <label class="field"><span>الباقي</span><input id="crLeft" class="input" disabled></label>
+        </div>
+        <div class="two">
+          <label class="field"><span>تاريخ الاستحقاق</span><input id="crDue" type="date" class="input"></label>
+          <label class="field"><span>التذكير</span>
+            <select id="crRepeat" class="input"><option value="0">مرة واحدة</option><option value="1">كل يوم</option><option value="3">كل 3 أيام</option><option value="7" selected>كل أسبوع</option></select></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="label-row"><span>السبب</span><small class="muted">الأسباب تُحفظ تلقائياً</small></div>
+    <div class="reason-chips" id="reasonChips"></div>
+    <input id="reason" class="input" placeholder="اكتب سبباً جديداً أو اختر من الأعلى" enterkeyhint="next" autocomplete="off">
+    <textarea id="note" class="input" rows="2" enterkeyhint="done" placeholder="الوصف (اختياري)"></textarea>
+    <label class="field compact"><span>التاريخ</span><input id="txDate" type="datetime-local" class="input"></label>
+    <button class="btn gold block save-btn" id="saveTx"><span class="lbl">حفظ العملية</span><svg class="done" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></svg></button>
+  </div>
+
+  <!-- generic form (categories, products, payments…) -->
+  <div class="sheet" id="formSheet" role="dialog" aria-modal="true">
+    <div class="grab"></div>
+    <h3 class="sheet-title" id="formTitle"></h3>
+    <div id="formBody"></div>
+    <div class="row"><button class="btn ghost" id="formCancel" type="button">إلغاء</button><button class="btn gold" id="formOk" type="button">حفظ</button></div>
+    <button class="btn ghost danger-text" id="formDelete" type="button" hidden><i data-ic="trash"></i>حذف</button>
+  </div>
+
+  <!-- product / credit details -->
+  <div class="sheet" id="infoSheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="infoBody"></div></div>
+
+  <div class="sheet" id="detailSheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="detailBody"></div></div>
+
+  <div class="sheet" id="pinSheet" role="dialog" aria-modal="true">
+    <div class="grab"></div>
+    <h3 class="pin-title" id="pinTitle">أدخل رمز PIN</h3>
+    <p class="muted center" id="pinSub"></p>
+    <div class="pin-dots" id="pinDots"></div>
+    <div class="keypad" id="keypad"></div>
+  </div>
+
+  <div class="sheet" id="imgSheet" role="dialog" aria-modal="true">
+    <div class="grab"></div>
+    <h3 class="sheet-title"><i data-ic="palette"></i>ثيم من صورتك</h3>
+    <div class="img-analysis">
+      <img id="imgThumb" alt="">
+      <div class="img-side">
+        <small class="muted">الألوان المستخرجة — اضغط لاختيار اللون الرئيسي</small>
+        <div class="palette" id="imgPalette"></div>
+        <div class="seg sm" id="imgMode"><button data-v="dark"><i data-ic="moon"></i>داكن</button><button data-v="light"><i data-ic="sun"></i>فاتح</button></div>
+      </div>
+    </div>
+    <div class="theme-preview" id="imgPreview"></div>
+    <button class="btn gold block" id="imgApply"><i data-ic="check"></i>تطبيق وحفظ</button>
+  </div>
+
+  <div class="dialog" id="dialog" role="alertdialog" aria-modal="true">
+    <h3 id="dlgTitle"></h3>
+    <p id="dlgText"></p>
+    <div class="row"><button class="btn ghost" id="dlgCancel">إلغاء</button><button class="btn gold" id="dlgOk">تأكيد</button></div>
+  </div>
+
+  <div class="toast" id="toast"><span class="t-ic" id="toastIc"></span><span id="toastText"></span><button id="toastAction" hidden></button></div>
+
+  <script src="icons.js"></script>
+  <script src="theme.js"></script>
+  <script src="core.js"></script>
+  <script src="shop.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
