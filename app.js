@@ -656,7 +656,7 @@
       }
       if (!sub) sub = await state.swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(key) });
       await AQ.api({ action: 'subscribe', sub: sub.toJSON() });
-      state.settings = await AQ.saveSettings({ push: true, notify: true });
+      state.settings = await AQ.saveSettings({ push: true, notify: true }); startPolling();
       toast('تم تفعيل الإشعارات على هذا الهاتف', { icon: 'bell' });
     } catch (e) { toast('تعذّر التفعيل: ' + (e.message || e), { icon: 'alert' }); }
     btn.disabled = false; renderPush();
@@ -669,7 +669,7 @@
   $('#pushDisable').onclick = async () => {
     try { await AQ.api({ action: 'unsubscribe' }); } catch (e) {}
     const sub = await currentSub(); if (sub) await sub.unsubscribe();
-    state.settings = await AQ.saveSettings({ push: false }); renderPush(); toast('تم إيقاف الإشعارات على هذا الهاتف', { icon: 'bell' });
+    state.settings = await AQ.saveSettings({ push: false }); startPolling(); renderPush(); toast('تم إيقاف الإشعارات على هذا الهاتف', { icon: 'bell' });
   };
 
   function renderIconPick() {
@@ -855,7 +855,8 @@
   }
   async function runSync(manual) {
     if (!state.settings.scriptUrl) return;
-    renderSyncPill('busy');
+    let dirty = false; for (const t of IDX.byId.values()) if (t.dirty) { dirty = true; break; }
+    if (manual || dirty) renderSyncPill('busy');
     const before = IDX.balance;
     const r = await AQ.sync({ notify: true, notifier: notifyFromPage });
     if (r.devices) lastDevices = r.devices;
@@ -919,7 +920,10 @@
   function startPolling() {
     clearInterval(pollTimer);
     if (!state.settings.scriptUrl) return;
-    pollTimer = setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine && !openSheet && state.view !== 'add' && !document.documentElement.classList.contains('typing')) runSync(); }, 30000);
+    // with push enabled the other phones wake this one up → no polling at all.
+    // without push: a light check every 5 minutes while the app is on screen (plus on open and after every change).
+    if (state.settings.push) return;
+    pollTimer = setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine && !openSheet && !document.documentElement.classList.contains('typing')) runSync(); }, 5 * 60 * 1000);
   }
 
   /* ================= export / import ================= */
