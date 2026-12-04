@@ -34,7 +34,10 @@
     <div class="lock-emblem" data-emblem></div>
     <div class="wordmark big">AQRAP<span>BANK</span></div>
     <p class="muted">التطبيق مقفل</p>
-    <button class="btn gold" id="unlockBtn"><i data-ic="fingerprint"></i>فتح التطبيق</button>
+    <div class="lock-btns">
+      <button class="btn gold" id="unlockBio" hidden><i data-ic="fingerprint"></i>فتح بالبصمة</button>
+      <button class="btn ghost" id="unlockPin" hidden><i data-ic="hash"></i>فتح برمز PIN</button>
+    </div>
   </div>
 
   <div class="app" id="app">

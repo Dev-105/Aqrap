@@ -1,7 +1,7 @@
 /* AQRAP BANK — Service Worker */
 importScripts('core.js');
 
-const VERSION = 'aqrap-v2.1.1';
+const VERSION = 'aqrap-v2.1.2';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'qr.js', 'shop.js', 'core.js', 'icons.js', 'theme.js', 'manifest.json',
   'icons/logo.svg', 'icons/emblem.svg', 'icons/wordmark.svg', 'icons/icon-192.png', 'icons/icon-512.png',

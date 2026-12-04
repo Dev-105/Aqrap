@@ -212,13 +212,13 @@
     } catch (e) { return false; }
   }
   /* PIN and biometrics are independent: either one, or both (then either works) */
-  async function verifyOwner(reason) {
+  async function verifyOwner(reason, prefer) {
     const bio = await AQ.get('bio', null), pin = await AQ.get('pin', null);
     if (!bio && !pin) {
       if (await confirmDlg('لا توجد حماية', 'فعّل البصمة أو رمز PIN (أو الاثنين) من الإعدادات ← الأمان.', 'فتح الأمان')) go('set-security');
       return false;
     }
-    if (bio) {
+    if (bio && !(prefer === 'pin' && pin)) {
       if (await bioVerify()) return true;
       if (!pin) { toast('لم يتم التحقق بالبصمة — حاول مرة أخرى', { icon: 'fingerprint' }); return false; }
     }
@@ -279,11 +279,17 @@
     state.settings = await AQ.saveSettings({ appLock: e.target.checked });
   };
   let hiddenAt = 0;
-  function lockIfNeeded() {
+  async function lockIfNeeded() {
     if (!state.settings.appLock) return;
+    const bio = await AQ.get('bio', null), pin = await AQ.get('pin', null);
+    if (!bio && !pin) return;                                   // nothing to unlock with → never lock the owner out
+    document.documentElement.classList.add('lock-open');
     $('#lock').hidden = false;
-    $('#unlockBtn').onclick = async () => { if (await verifyOwner('لفتح التطبيق')) $('#lock').hidden = true; };
-    $('#unlockBtn').click();
+    $('#unlockBio').hidden = !bio; $('#unlockPin').hidden = !pin;
+    const unlock = () => { $('#lock').hidden = true; document.documentElement.classList.remove('lock-open'); };
+    $('#unlockBio').onclick = async () => { if (await bioVerify()) unlock(); else if (pin) toast('لم يتم التحقق — جرّب رمز PIN', { icon: 'fingerprint' }); };
+    $('#unlockPin').onclick = async () => { if (await verifyOwner('لفتح التطبيق', 'pin')) unlock(); };
+    (bio ? $('#unlockBio') : $('#unlockPin')).click();         // start with the first method, the other stays one tap away
   }
 
   /* ================= data load & render ================= */
