@@ -211,14 +211,16 @@
       return !!a && (new Uint8Array(a.response.authenticatorData)[32] & 0x04) !== 0;
     } catch (e) { return false; }
   }
+  /* PIN and biometrics are independent: either one, or both (then either works) */
   async function verifyOwner(reason) {
-    const bio = await AQ.get('bio', null);
-    if (bio && await bioVerify()) return true;
-    const pin = await AQ.get('pin', null);
-    if (!pin) {
-      const ok = await confirmDlg('لا يوجد قفل أمان', 'لحماية الحذف النهائي، أنشئ رمز PIN الآن.', 'إنشاء PIN');
-      if (!ok) return false;
-      return setupPin();
+    const bio = await AQ.get('bio', null), pin = await AQ.get('pin', null);
+    if (!bio && !pin) {
+      if (await confirmDlg('لا توجد حماية', 'فعّل البصمة أو رمز PIN (أو الاثنين) من الإعدادات ← الأمان.', 'فتح الأمان')) go('set-security');
+      return false;
+    }
+    if (bio) {
+      if (await bioVerify()) return true;
+      if (!pin) { toast('لم يتم التحقق بالبصمة — حاول مرة أخرى', { icon: 'fingerprint' }); return false; }
     }
     const lock = await AQ.get('pinLock', { tries: 0, until: 0 });
     if (lock.until > Date.now()) { toast('محاولات كثيرة. انتظر ' + Math.ceil((lock.until - Date.now()) / 1000) + ' ثانية', { icon: 'lock' }); return false; }
@@ -235,29 +237,43 @@
     }
   }
   async function renderSecurity() {
-    const pin = await AQ.get('pin', null), bio = await AQ.get('bio', null);
-    $('#pinBtn').textContent = pin ? 'تغيير' : 'إنشاء';
-    const avail = await bioAvailable();
-    $('#bioBtn').textContent = !avail ? 'غير متوفر' : bio ? 'إلغاء' : 'تفعيل';
+    const pin = await AQ.get('pin', null), bio = await AQ.get('bio', null), avail = await bioAvailable();
+    $('#pinBtn').textContent = pin ? 'تغيير' : 'تفعيل';
+    $('#pinOff').hidden = !pin;
+    $('#pinState').textContent = pin ? 'مفعّل' : '';
+    $('#bioBtn').textContent = bio ? 'إيقاف' : avail ? 'تفعيل' : 'غير متوفر';
+    $('#bioBtn').classList.toggle('danger-text', !!bio);
     $('#bioBtn').disabled = !avail && !bio;
+    $('#bioState').textContent = bio ? 'مفعّلة' : '';
+  }
+  // removing the last protection also turns the app lock off
+  async function afterProtectionRemoved() {
+    if (!(await AQ.get('pin', null)) && !(await AQ.get('bio', null)) && state.settings.appLock) {
+      state.settings = await AQ.saveSettings({ appLock: false }); $('#setLock').checked = false;
+      toast('تم إيقاف قفل التطبيق لأنه لا توجد حماية مفعّلة', { icon: 'lock' });
+    }
+    renderSecurity();
   }
   $('#pinBtn').onclick = async () => {
-    if (await AQ.get('pin', null) && !(await verifyOwner('تأكيد الرمز الحالي'))) return;
+    if (await AQ.get('pin', null) && !(await verifyOwner('تأكيد قبل تغيير الرمز'))) return;
     setupPin();
+  };
+  $('#pinOff').onclick = async () => {
+    if (!(await verifyOwner('تأكيد إيقاف رمز PIN'))) return;
+    await AQ.set('pin', null); toast('تم إيقاف رمز PIN', { icon: 'hash' }); afterProtectionRemoved();
   };
   $('#bioBtn').onclick = async () => {
     if (await AQ.get('bio', null)) {
-      if (!(await verifyOwner('لإلغاء البصمة'))) return;
-      await AQ.set('bio', null); toast('تم إلغاء البصمة', { icon: 'check' }); return renderSecurity();
+      if (!(await verifyOwner('تأكيد إيقاف البصمة'))) return;
+      await AQ.set('bio', null); toast('تم إيقاف البصمة', { icon: 'fingerprint' }); return afterProtectionRemoved();
     }
-    if (!(await AQ.get('pin', null))) { toast('أنشئ رمز PIN أولاً كبديل احتياطي', { icon: 'hash' }); if (!(await setupPin())) return; }
     try { await bioRegister(); toast('تم تفعيل البصمة', { icon: 'fingerprint' }); }
     catch (e) { toast('تعذّر تفعيل البصمة على هذا الجهاز', { icon: 'alert' }); }
     renderSecurity();
   };
   $('#setLock').onchange = async e => {
     if (e.target.checked && !(await AQ.get('pin', null)) && !(await AQ.get('bio', null))) {
-      if (!(await setupPin())) { e.target.checked = false; return; }
+      e.target.checked = false; toast('فعّل البصمة أو رمز PIN أولاً', { icon: 'lock' }); return;
     }
     if (!e.target.checked && !(await verifyOwner('لإيقاف القفل'))) { e.target.checked = true; return; }
     state.settings = await AQ.saveSettings({ appLock: e.target.checked });
@@ -354,7 +370,8 @@
 
   function txRow(t) {
     const sign = t.type === 'in' ? '+' : '−';
-    const meta = [timeStr(t.date), t.note].filter(Boolean).join(' · ');
+    const who = state.settings.scriptUrl ? ((lastDevices[t.deviceId] || {}).name || t.deviceName || '') : '';
+    const meta = [timeStr(t.date), who, t.note].filter(Boolean).join(' · ');
     const enter = state.justAdded === t.id ? ' enter' : '';
     return `<button class="tx${t.deleted ? ' deleted' : ''}${enter}" data-id="${t.id}">
       <span class="tx-ico ${t.type}">${ICON(iconName(t.type, t.reason))}</span>
@@ -392,7 +409,7 @@
   function paintHome(ms, animateBalance) {
     setBalance(ms.balance, animateBalance);
     $('#monthIn').textContent = '+' + money(ms.inn);
-    $('#monthOut').textContent = '−' + money(ms.out);
+    $('#monthOut').textContent = (ms.out ? '−' : '') + money(ms.out);
     const max = ms.byReason[0] ? ms.byReason[0][1] : 0;
     const bars = $('#reasonBars');
     bars.classList.toggle('anim', !barsAnimated);
@@ -441,7 +458,7 @@
       <div class="msum-top"><b>${esc(title)}</b><span>${list.length.toLocaleString('en-US')} عملية${del ? ` · ${del} محذوفة` : ''}</span></div>
       <div class="msum-grid">
         <div><small>الإيداع</small><b class="in" dir="ltr">+${money(inn)}</b></div>
-        <div><small>السحب</small><b class="out" dir="ltr">−${money(out)}</b></div>
+        <div><small>السحب</small><b class="out" dir="ltr">${out ? '−' : ''}${money(out)}</b></div>
         <div><small>الصافي</small><b class="${net >= 0 ? 'in' : 'out'}" dir="ltr">${net >= 0 ? '+' : '−'}${money(Math.abs(net))}</b></div>
       </div>`;
   }
@@ -603,9 +620,10 @@
     $('#miAppearance').textContent = t.name + ' · بريق ' + ({ off: 'بدون', soft: 'ناعم', max: 'مبهر' }[state.ap.shine]) + ' · ' + ({ glass: 'زجاج', metal: 'معدن', holo: 'هولو', carbon: 'كربون' }[state.ap.finish]);
     const nIn = (state.reasonCache.in || []).length, nOut = (state.reasonCache.out || []).length;
     $('#miReasons').textContent = `${nOut} للسحب · ${nIn} للإيداع`;
-    $('#miSync').textContent = s.scriptUrl ? (state.meta.lastError ? 'خطأ في الاتصال' : 'مفعّلة' + (s.notify ? ' · الإشعارات مفعّلة' : '')) : 'غير مفعّلة — البيانات على هذا الهاتف فقط';
+    if (s.joined && s.scriptUrl) $('#miSync').textContent = 'مرتبط' + (s.ownerName ? ' بحساب ' + s.ownerName : ' بالحساب') + (s.notify && s.push ? ' · الإشعارات مفعّلة' : '');
+    else $('#miSync').textContent = s.scriptUrl ? (state.meta.lastError ? 'خطأ في الاتصال' : 'مفعّلة' + (s.notify ? ' · الإشعارات مفعّلة' : '')) : 'غير مفعّلة — البيانات على هذا الهاتف فقط';
     const pin = await AQ.get('pin', null), bio = await AQ.get('bio', null);
-    $('#miSecurity').textContent = [pin ? 'PIN مفعّل' : 'بدون PIN', bio ? 'البصمة مفعّلة' : null, s.appLock ? 'قفل التطبيق' : null].filter(Boolean).join(' · ');
+    $('#miSecurity').textContent = (pin || bio) ? [pin ? 'PIN' : null, bio ? 'البصمة' : null].filter(Boolean).join(' + ') + (s.appLock ? ' · قفل التطبيق' : '') : 'بدون حماية';
     $('#miGeneral').textContent = (s.deviceName || 'بدون اسم') + ' · ' + (s.currency || 'د.م.');
   }
   function renderSettingsView(v) {
@@ -613,7 +631,14 @@
     if (v === 'settings') renderHub();
     if (v === 'set-appearance') renderAppearance();
     if (v === 'set-reasons') { renderReasonManage(); renderIconPick(); }
-    if (v === 'set-sync') { $('#setUrl').value = s.scriptUrl; $('#setKey').value = s.syncKey; renderSyncInfo(); renderSyncPill(); renderPush(); }
+    if (v === 'set-sync') {
+      const joined = !!(s.joined && s.scriptUrl);
+      $('#view-set-sync').classList.toggle('joined', joined);
+      $('#joinedBy').textContent = s.ownerName ? 'أضافه: ' + s.ownerName : 'تمت الإضافة برمز QR';
+      $('#setUrl').value = joined ? '' : s.scriptUrl; $('#setKey').value = joined ? '' : s.syncKey;
+      $('#ownerTools').hidden = !s.scriptUrl || joined;
+      renderSyncInfo(); renderSyncPill(); renderPush();
+    }
     if (v === 'set-security') { $('#setLock').checked = !!s.appLock; renderSecurity(); }
     if (v === 'set-data') $('#installPanel').hidden = !state.installEvt;
     if (v === 'set-general') { $('#setDevice').value = s.deviceName; $('#setCurrency').value = s.currency; }
@@ -859,7 +884,7 @@
     if (manual || dirty) renderSyncPill('busy');
     const before = IDX.balance;
     const r = await AQ.sync({ notify: true, notifier: notifyFromPage });
-    if (r.devices) lastDevices = r.devices;
+    if (r.devices && Object.keys(r.devices).length && JSON.stringify(r.devices) !== JSON.stringify(lastDevices)) { lastDevices = r.devices; AQ.set('devices', lastDevices); }
     state.meta = await AQ.getMeta();
     if (r.changed) { reindex(await AQ.listTx()); await refreshReasonIcons(); renderHome(IDX.balance !== before); if (state.view === 'history') renderHistory(); }
     renderSyncPill();
@@ -888,7 +913,8 @@
     const url = $('#setUrl').value.trim();
     if (!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(url)) { toast('الرابط يجب أن يكون رابط Apps Script ويب (…/exec)', { icon: 'alert' }); return; }
     const prev = state.settings.scriptUrl;
-    state.settings = await AQ.saveSettings({ scriptUrl: url, syncKey: $('#setKey').value.trim() });
+    if (!state.settings.deviceName) { const n = await askDeviceName(); if (!n) return; state.settings = await AQ.saveSettings({ deviceName: n }); }
+    state.settings = await AQ.saveSettings({ scriptUrl: url, syncKey: $('#setKey').value.trim(), joined: false });
     if (prev !== url) {
       const meta = await AQ.getMeta(); meta.lastRev = 0; await AQ.set('meta', meta);
       await AQ.markAllDirty();
@@ -916,6 +942,62 @@
     try { const d = await AQ.remoteBackup(); toast('تم إنشاء ' + d.name, { icon: 'cloud' }); }
     catch (e) { toast('تعذّر: ' + e.message, { icon: 'alert' }); }
   };
+  /* ================= add a phone with a QR code ================= */
+  const toB64u = str => { const b = new TextEncoder().encode(str); let s = ''; b.forEach(x => { s += String.fromCharCode(x); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const fromB64u = s => { const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))); };
+  // the part after # is never sent to the web host, so the link and key stay between your phones
+  const joinLink = () => location.origin + location.pathname + '#join=' + toB64u(JSON.stringify({ u: state.settings.scriptUrl, k: state.settings.syncKey || '', o: state.settings.deviceName || '' }));
+  async function askDeviceName(title) {
+    const r = await SHOP.form({ title: title || 'اسم هذا الهاتف', ok: 'متابعة', fields: [
+      { k: 'name', label: 'اسم الهاتف', req: true, value: state.settings.deviceName || '', ph: 'مثال: هاتف سعيد', hint: 'يظهر مع كل عملية لتعرف من كتبها' }] });
+    return r && r.name ? r.name.trim() : null;
+  }
+  $('#showQr').onclick = async () => {
+    if (!state.settings.scriptUrl) return;
+    if (!(await verifyOwner('لعرض رمز إضافة هاتف'))) return;
+    const link = joinLink();
+    $('#infoBody').innerHTML = `
+      <h3 class="sheet-title">${ICON('users')}إضافة هاتف</h3>
+      <div class="qr-box">${QR.svg(link)}</div>
+      <ol class="qr-steps"><li>افتح كاميرا الهاتف الآخر ووجّهها نحو الرمز.</li><li>اضغط على الرابط الذي يظهر، ثم اكتب اسم الهاتف.</li><li>تبدأ المزامنة وحدها، ويمكنه تفعيل الإشعارات مباشرة.</li></ol>
+      <p class="hint center">على iPhone: ثبّت التطبيق أولاً من Safari، ثم افتحه واختر «انضمام لحساب موجود» والصق الكود.</p>
+      <button class="btn ghost" id="copyJoin">${ICON('copy')}نسخ كود الانضمام</button>
+      <p class="hint center warn-text">${ICON('lock')} من يملك هذا الرمز يدخل للحساب. لا تشاركه إلا مع هواتفك.</p>`;
+    showSheet('#infoSheet');
+    $('#copyJoin').onclick = async () => { try { await navigator.clipboard.writeText(link); toast('تم نسخ الكود', { icon: 'copy' }); } catch (e) { toast('تعذّر النسخ', { icon: 'alert' }); } };
+  };
+  async function handleJoin(code) {
+    let d = null;
+    try { d = JSON.parse(fromB64u(String(code).replace(/^.*join=/, '').trim())); } catch (e) {}
+    if (!d || !/^https:\/\/script\.google(usercontent)?\.com\//.test(d.u || '')) { toast('كود الانضمام غير صالح', { icon: 'alert' }); return; }
+    if (state.settings.scriptUrl && state.settings.scriptUrl !== d.u &&
+        !(await confirmDlg('هذا الهاتف مرتبط بحساب آخر', 'سيتم ربطه بالحساب الجديد، وتُرسل عملياته الحالية إليه.', 'متابعة'))) return;
+    const name = await askDeviceName('انضمام لحساب AQRAP BANK'); if (!name) return;
+    const changed = state.settings.scriptUrl !== d.u;
+    state.settings = await AQ.saveSettings({ scriptUrl: d.u, syncKey: d.k || '', deviceName: name, joined: true, ownerName: d.o || '' });
+    if (changed) { const meta = await AQ.getMeta(); meta.lastRev = 0; meta.lastError = ''; await AQ.set('meta', meta); await AQ.markAllDirty(); }
+    toast('جارٍ المزامنة…', { icon: 'sync' });
+    const r = await runSync();
+    if (!r || !r.ok) { toast('تعذّر الاتصال: ' + ((r && r.error) || 'تحقق من الإنترنت'), { icon: 'alert' }); return; }
+    registerPeriodic(); startPolling();
+    if (state.view === 'set-sync') renderSettings();
+    if ('PushManager' in window && await confirmDlg('تمت المزامنة', 'هل تريد تفعيل الإشعارات على هذا الهاتف؟', 'تفعيل')) { go('set-sync'); enablePush(); }
+    else toast('تم الانضمام للحساب', { icon: 'check' });
+  }
+  $('#leaveAccount').onclick = async () => {
+    if (!(await confirmDlg('فصل هذا الهاتف', 'سيتوقف هذا الهاتف عن المزامنة مع الحساب. تبقى البيانات الحالية محفوظة عليه.', 'فصل', true))) return;
+    if ((await AQ.get('pin', null) || await AQ.get('bio', null)) && !(await verifyOwner('تأكيد فصل الهاتف'))) return;
+    try { await AQ.api({ action: 'unsubscribe' }); } catch (e) {}
+    state.settings = await AQ.saveSettings({ scriptUrl: '', syncKey: '', joined: false, ownerName: '', push: false });
+    const meta = await AQ.getMeta(); meta.lastRev = 0; meta.lastError = ''; await AQ.set('meta', meta);
+    lastDevices = {}; clearInterval(pollTimer); await load(); renderSettings(); toast('تم فصل الهاتف عن الحساب', { icon: 'device' });
+  };
+  $('#joinCode').onclick = async () => {
+    const r = await SHOP.form({ title: 'انضمام لحساب موجود', ok: 'انضمام', fields: [
+      { k: 'code', label: 'كود الانضمام', type: 'textarea', req: true, ph: 'الصق هنا الكود أو الرابط المنسوخ من الهاتف الأول' }] });
+    if (r && r.code) handleJoin(r.code);
+  };
+
   let pollTimer;
   function startPolling() {
     clearInterval(pollTimer);
@@ -1034,6 +1116,7 @@
     state.settings = await AQ.getSettings();
     state.meta = await AQ.getMeta();
     await refreshReasonIcons();
+    lastDevices = await AQ.get('devices', {});
     const snap = await AQ.get('homeSnap', null);       // tiny: shows the real balance immediately
     if (snap) { if (snap.month !== curMonthKey()) { snap.inn = snap.out = 0; snap.byReason = []; } paintHome(snap, false); renderSyncPill(); }
     await load();
@@ -1047,6 +1130,11 @@
         });
         registerPeriodic();
       } catch (e) {}
+    }
+    if (location.hash.startsWith('#join=')) {
+      const code = location.hash.slice(6);
+      history.replaceState({ view: 'home' }, '', location.pathname + location.search);   // remove the secret from the address bar
+      setTimeout(() => handleJoin(code), 400);
     }
     const qs = new URLSearchParams(location.search);
     const p = qs.get('action'), v = qs.get('view');

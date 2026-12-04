@@ -166,7 +166,7 @@
         <div class="menu">
           <button class="menu-item" data-go="set-general"><span class="mi-ic c6" data-ic="user"></span><span class="mi-t"><b>عام</b><small id="miGeneral">اسم الهاتف والعملة</small></span><i data-ic="chev"></i></button>
         </div>
-        <p class="footer-note">AQRAP BANK · v2.0 · <span id="devId"></span></p>
+        <p class="footer-note">AQRAP BANK · v2.1 · <span id="devId"></span></p>
       </section>
 
       <section class="view sub" id="view-set-appearance">
@@ -205,17 +205,30 @@
       <section class="view sub" id="view-set-sync">
         <div class="sub-head"><button class="back" data-back aria-label="رجوع" data-ic="back"></button><h2>المزامنة والإشعارات</h2></div>
         <div class="panel">
+          <div class="panel-head"><h3><i data-ic="users"></i>الهواتف</h3></div>
+          <div id="ownerTools" hidden>
+            <button class="btn gold block" id="showQr"><i data-ic="plus"></i>إضافة هاتف بـ QR</button>
+            <p class="hint center">صوّر الرمز بكاميرا الهاتف الآخر، ولن يُطلب منه إلا اسمه.</p>
+          </div>
+          <button class="btn ghost owner-only" id="joinCode"><i data-ic="users"></i>انضمام لحساب موجود (لصق كود)</button>
+          <div class="joined-card joined-only">
+            <span class="jc-ic"><i data-ic="check"></i></span>
+            <div><b>هذا الهاتف مرتبط بالحساب</b><small id="joinedBy"></small></div>
+          </div>
+        </div>
+        <div class="panel">
           <div class="panel-head"><h3><i data-ic="cloud"></i>Google Drive</h3><span class="badge" id="syncBadge">محلي</span></div>
-          <p class="hint">بدون رابط، كل البيانات تبقى على هذا الهاتف فقط. ضع رابط <b>Apps Script</b> لتفعيل المزامنة: كل الهواتف التي تضع نفس الرابط تشترك في نفس الحساب.</p>
-          <label class="field"><span>رابط Apps Script (ينتهي بـ /exec)</span><input id="setUrl" dir="ltr" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec"></label>
-          <label class="field"><span>مفتاح المزامنة (اختياري)</span><input id="setKey" dir="ltr" placeholder="نفس SECRET في السكريبت"></label>
+          <p class="hint owner-only">بدون رابط، كل البيانات تبقى على هذا الهاتف فقط. ضع رابط <b>Apps Script</b> لتفعيل المزامنة: كل الهواتف التي تضع نفس الرابط تشترك في نفس الحساب.</p>
+          <label class="field owner-only"><span>رابط Apps Script (ينتهي بـ /exec)</span><input id="setUrl" dir="ltr" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec"></label>
+          <label class="field owner-only"><span>مفتاح المزامنة (اختياري)</span><input id="setKey" dir="ltr" placeholder="نفس SECRET في السكريبت"></label>
           <div class="row">
-            <button class="btn gold" id="saveSync"><i data-ic="check"></i>حفظ وتفعيل</button>
+            <button class="btn gold owner-only" id="saveSync"><i data-ic="check"></i>حفظ وتفعيل</button>
             <button class="btn ghost" id="syncNow"><i data-ic="sync"></i>مزامنة الآن</button>
           </div>
-          <button class="btn ghost" id="copyScript"><i data-ic="copy"></i>نسخ السكريبت</button>
+          <button class="btn ghost owner-only" id="copyScript"><i data-ic="copy"></i>نسخ السكريبت</button>
           <div class="sync-info" id="syncInfo"></div>
-          <button class="btn ghost danger-text" id="disableSync">إيقاف المزامنة (العودة للمحلي)</button>
+          <button class="btn ghost danger-text owner-only" id="disableSync">إيقاف المزامنة (العودة للمحلي)</button>
+          <button class="btn ghost danger-text joined-only" id="leaveAccount">فصل هذا الهاتف عن الحساب</button>
         </div>
         <div class="panel">
           <div class="panel-head"><h3><i data-ic="bell"></i>إشعارات الهاتف</h3><span class="badge" id="pushBadge">غير مفعّلة</span></div>
@@ -230,9 +243,9 @@
       <section class="view sub" id="view-set-security">
         <div class="sub-head"><button class="back" data-back aria-label="رجوع" data-ic="back"></button><h2>الأمان</h2></div>
         <div class="panel">
-          <p class="hint">الحذف النهائي وفتح التطبيق يتطلبان البصمة أو رمز PIN.</p>
-          <div class="sec-row"><span><i data-ic="hash"></i>رمز PIN</span><button class="btn small ghost" id="pinBtn">إنشاء</button></div>
-          <div class="sec-row"><span><i data-ic="fingerprint"></i>البصمة / فتح الوجه</span><button class="btn small ghost" id="bioBtn">تفعيل</button></div>
+          <p class="hint">اختر طريقة واحدة أو الاثنتين معاً. تُستعمل للحذف النهائي، وفتح التطبيق، وعرض رمز QR لإضافة هاتف.</p>
+          <div class="sec-row"><span><i data-ic="hash"></i>رمز PIN <small class="sec-state" id="pinState"></small></span><span class="sec-btns"><button class="btn small ghost" id="pinBtn">تفعيل</button><button class="btn small ghost danger-text" id="pinOff" hidden>إيقاف</button></span></div>
+          <div class="sec-row"><span><i data-ic="fingerprint"></i>البصمة / الوجه <small class="sec-state" id="bioState"></small></span><span class="sec-btns"><button class="btn small ghost" id="bioBtn">تفعيل</button></span></div>
           <label class="toggle"><input type="checkbox" id="setLock"><span></span>قفل التطبيق عند الفتح</label>
         </div>
       </section>
@@ -377,6 +390,7 @@
   <script src="icons.js"></script>
   <script src="theme.js"></script>
   <script src="core.js"></script>
+  <script src="qr.js"></script>
   <script src="shop.js"></script>
   <script src="app.js"></script>
 </body>

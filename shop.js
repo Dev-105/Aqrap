@@ -42,6 +42,12 @@
   const pathText = nodeId => pathOf(nodeId).map(n => n.name).join(' › ');
   const rootOf = nodeId => pathOf(nodeId)[0];
 
+  // how much of a sale's total belongs to each item: by price when prices exist, otherwise by quantity
+  function itemShares(t) {
+    const total = t.total || t.cents || 0;
+    let base = 0, q = 0; for (const i of t.items) { base += (i.u || 0) * i.q; q += i.q; }
+    return t.items.map(i => base ? total * (i.u || 0) * i.q / base : (q ? total * i.q / q : 0));
+  }
   /* ---------------- derived numbers (memoised on data version) ---------------- */
   function derive() {
     const key = A.IDX.version + '|' + C.sig;
@@ -57,15 +63,14 @@
       }
       if (!t.items) continue;
       const sign = t.type === 'in' ? -1 : 1;
-      let base = 0; for (const i of t.items) base += i.u * i.q;
-      const factor = t.type === 'in' && base ? (t.total || t.cents) / base : 1;
-      for (const i of t.items) {
+      const share = itemShares(t);
+      t.items.forEach((i, k) => {
         stock.set(i.p, (stock.get(i.p) || 0) + sign * i.q);
         if (t.type === 'in') {
-          let s = sold.get(i.p); if (!s) { s = { q: 0, rev: 0, profit: 0, last: 0 }; sold.set(i.p, s); }
-          const rev = i.u * i.q * factor; s.q += i.q; s.rev += rev; s.profit += rev - (i.c || 0) * i.q; if (t.date > s.last) s.last = t.date;
+          let s = sold.get(i.p); if (!s) { s = { q: 0, rev: 0, profit: 0, costed: false, last: 0 }; sold.set(i.p, s); }
+          const rev = share[k]; s.q += i.q; s.rev += rev; if (i.c) { s.profit += rev - i.c * i.q; s.costed = true; } if (t.date > s.last) s.last = t.date;
         }
-      }
+      });
     }
     const now = Date.now();
     const credits = C.credits.map(c => {
@@ -105,7 +110,8 @@
     return new Promise(resolve => {
       const $ = A.$;
       $('#formTitle').textContent = title;
-      $('#formBody').innerHTML = fields.map(fieldHTML).join('');
+      const main = fields.filter(f => !f.adv), adv = fields.filter(f => f.adv);
+      $('#formBody').innerHTML = main.map(fieldHTML).join('') + (adv.length ? `<details class="adv"${adv.some(f => f.value !== '' && f.value !== null && f.value !== undefined && f.k !== 'min' && f.k !== 'nodeId') ? ' open' : ''}><summary>${ICONf('plus')}تفاصيل إضافية (اختياري)</summary>${adv.map(fieldHTML).join('')}</details>` : '');
       $('#formBody').querySelectorAll('.icon-grid.inline').forEach(g => g.onclick = e => {
         const b = e.target.closest('[data-icn]'); if (!b) return;
         g.dataset.v = b.dataset.icn; g.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
@@ -201,7 +207,7 @@
       const st = stockOf(l.p), over = a.type === 'in' && l.q > st;
       return `<div class="cart-line" data-i="${i}">
         <div class="cl-name"><b>${esc(l.n)}</b><small class="${over ? 'warn' : ''}">المخزون: ${st}${over ? ' — غير كافٍ' : ''}</small></div>
-        <input class="cl-price input" inputmode="decimal" value="${centsStr(l.u)}" aria-label="ثمن الوحدة">
+        <input class="cl-price input" inputmode="decimal" value="${l.u ? centsStr(l.u) : ''}" placeholder="الثمن" aria-label="ثمن الوحدة (اختياري)">
         <div class="stepper"><button type="button" data-act="minus" aria-label="ناقص">−</button><span>${l.q}</span><button type="button" data-act="plus" aria-label="زائد">+</button></div>
         <button type="button" class="cl-del" data-act="del" aria-label="حذف">${ICONf('x')}</button>
       </div>`;
@@ -212,10 +218,11 @@
   function syncAmountFromCart() {
     const a = S.add; if (!a) return;
     const total = cartTotal();
-    if (a.cart.length && !a.manualAmount) $('#amount').value = centsStr(total);
+    if (a.cart.length && !a.manualAmount && total > 0) $('#amount').value = centsStr(total);
     const amt = toCents($('#amount').value);
     let note = '';
-    if (a.cart.length) {
+    if (a.cart.length && total === 0) note = 'اكتب المبلغ الإجمالي';
+    else if (a.cart.length) {
       note = `مجموع المنتوجات ${m(total)}`;
       if (isFinite(amt) && amt < total) note += ` · خصم ${m(total - amt)}`;
       if (a.type === 'in') { const cost = a.cart.reduce((s, l) => s + (l.c || 0) * l.q, 0); if (isFinite(amt) && cost) note += ` · ربح ${m(amt - cost)}`; }
@@ -235,7 +242,7 @@
     $('#pickList').innerHTML = list.length ? list.map(p => {
       const st = stockOf(p.id);
       return `<button type="button" class="pick" data-pid="${p.id}"><span class="pk-main"><b>${esc(p.name)}</b><small>${esc(pathText(p.nodeId) || 'بدون صنف')}</small></span>
-        <span class="pk-side"><b dir="ltr">${m(S.add.type === 'in' ? p.price || 0 : p.cost || 0)}</b><small class="${st <= (p.min ?? 2) ? 'warn' : ''}">${st} قطعة</small></span></button>`;
+        <span class="pk-side"><b dir="ltr">${(S.add.type === 'in' ? p.price : p.cost) ? m(S.add.type === 'in' ? p.price : p.cost) : '—'}</b><small class="${st <= (p.min ?? 2) ? 'warn' : ''}">${st} قطعة</small></span></button>`;
     }).join('') : `<div class="empty">${C.products.length ? 'لا نتائج' : 'لا توجد منتوجات بعد — أضفها من صفحة المخزون'}</div>`;
   }
   function renderReasonChips() {
@@ -353,7 +360,7 @@
     const d = derive(), st = d.stock.get(p.id) || 0, s = d.sold.get(p.id), low = st <= (p.min ?? 2);
     return `<button class="prod-row" data-prod="${p.id}">
       <span class="pr-ic">${ICONf(rootOf(p.nodeId)?.icon || 'package')}</span>
-      <span class="pr-main"><b>${esc(p.name)}</b><small>${showPath ? esc(pathText(p.nodeId) || 'بدون صنف') + ' · ' : ''}${m(p.price || 0)} ${esc(cur())}${s ? ` · بيع ${s.q}` : ''}</small></span>
+      <span class="pr-main"><b>${esc(p.name)}</b><small>${[showPath ? esc(pathText(p.nodeId) || 'بدون صنف') : '', p.price ? m(p.price) + ' ' + esc(cur()) : '', s ? 'بيع ' + s.q : ''].filter(Boolean).join(' · ') || '&nbsp;'}</small></span>
       <span class="stock-badge ${st <= 0 ? 'zero' : low ? 'low' : ''}">${st}</span>
     </button>`;
   }
@@ -437,12 +444,12 @@
     const p = id ? productById(id) : null, st = p ? stockOf(p.id) : 0;
     const fields = [
       { k: 'name', label: 'اسم المنتوج', req: true, value: p ? p.name : '', ph: 'مثال: Casio MTP-1302' },
-      { k: 'nodeId', label: 'الصنف', type: 'select', value: p ? (p.nodeId || '') : (presetNode ?? S.node ?? ''), options: nodeOptions() },
-      { k: 'price', label: 'ثمن البيع', type: 'money', req: true, value: p ? centsStr(p.price) : '', ph: '0.00' },
-      { k: 'cost', label: 'ثمن الشراء (التكلفة)', type: 'money', value: p ? centsStr(p.cost) : '', ph: '0.00', hint: 'لحساب الربح' },
-      { k: 'qty', label: p ? 'الكمية الحالية في المخزون' : 'الكمية الأولية', type: 'int', value: p ? st : '', ph: '0' },
-      { k: 'min', label: 'تنبيه عندما يصل المخزون إلى', type: 'int', value: p ? (p.min ?? 2) : 2 },
-      { k: 'sku', label: 'مرجع / كود (اختياري)', value: p ? p.sku || '' : '' }
+      { k: 'nodeId', label: 'الصنف', type: 'select', value: p ? (p.nodeId || '') : (presetNode ?? S.node ?? ''), options: nodeOptions(), adv: !!(!p && (presetNode ?? S.node)) },
+      { k: 'qty', label: p ? 'الكمية الحالية في المخزون' : 'العدد', type: 'int', req: true, value: p ? st : '', ph: '0' },
+      { k: 'price', label: 'ثمن البيع', type: 'money', adv: true, value: p && p.price ? centsStr(p.price) : '', ph: 'اختياري', hint: 'إذا تركته فارغاً تكتب المبلغ عند البيع' },
+      { k: 'cost', label: 'ثمن الشراء', type: 'money', adv: true, value: p && p.cost ? centsStr(p.cost) : '', ph: 'اختياري', hint: 'لحساب الربح في الإحصائيات' },
+      { k: 'min', label: 'تنبيه عندما يصل المخزون إلى', type: 'int', adv: true, value: p ? (p.min ?? 2) : 2 },
+      { k: 'sku', label: 'مرجع / كود', adv: true, value: p ? p.sku || '' : '' }
     ];
     const r = await form({ title: p ? 'تعديل المنتوج' : 'منتوج جديد', fields, del: !!p });
     if (!r) return;
@@ -469,12 +476,12 @@
       <div class="info-head"><span class="ih-ic">${ICONf(rootOf(p.nodeId)?.icon || 'package')}</span><div><h3>${esc(p.name)}</h3><small class="muted">${esc(pathText(p.nodeId) || 'بدون صنف')}${p.sku ? ' · ' + esc(p.sku) : ''}</small></div></div>
       <div class="big-stock ${st <= 0 ? 'zero' : isLow(p) ? 'low' : ''}"><b>${st}</b><span>قطعة في المخزون</span></div>
       <div class="kpi-row tight">
-        <div class="kpi"><small>ثمن البيع</small><b dir="ltr">${m(p.price || 0)}</b></div>
-        <div class="kpi"><small>ثمن الشراء</small><b dir="ltr">${m(p.cost || 0)}</b></div>
+        <div class="kpi"><small>ثمن البيع</small><b dir="ltr">${p.price ? m(p.price) : '—'}</b></div>
+        <div class="kpi"><small>ثمن الشراء</small><b dir="ltr">${p.cost ? m(p.cost) : '—'}</b></div>
         <div class="kpi"><small>الهامش</small><b>${margin === null ? '—' : margin + '%'}</b></div>
         <div class="kpi"><small>المباع</small><b>${s.q}</b></div>
         <div class="kpi"><small>المداخيل</small><b dir="ltr">${m(Math.round(s.rev))}</b></div>
-        <div class="kpi"><small>الربح</small><b dir="ltr" class="${s.profit >= 0 ? 'in' : 'out'}">${m(Math.round(s.profit))}</b></div>
+        <div class="kpi"><small>الربح</small><b dir="ltr" class="${s.profit >= 0 ? 'in' : 'out'}">${s.costed ? m(Math.round(s.profit)) : '—'}</b></div>
       </div>
       <div class="row">
         <button class="btn gold" id="piSell">${ICONf('tag')}بيع</button>
@@ -644,27 +651,25 @@
   }
   function computeStats() {
     const start = periodStart();
-    const st = { cashIn: 0, cashOut: 0, salesRev: 0, salesCost: 0, units: 0, sales: 0, byReason: new Map(), byProd: new Map(), byCat: new Map(), weekday: new Array(7).fill(0), hours: new Array(24).fill(0), months: new Map() };
+    const st = { cashIn: 0, cashOut: 0, salesRev: 0, salesCost: 0, profit: 0, revCosted: 0, units: 0, sales: 0, byReason: new Map(), byProd: new Map(), byCat: new Map(), weekday: new Array(7).fill(0), hours: new Array(24).fill(0), months: new Map() };
     const curMk = A.curMonthKey(), firstMk = S.period === 'all' ? (A.IDX.keys[A.IDX.keys.length - 1] ?? curMk) : A.monthKey(start);
     const monthsShown = Math.max(6, Math.min(12, curMk - firstMk + 1));
     for (let k = curMk - monthsShown + 1; k <= curMk; k++) st.months.set(k, { in: 0, out: 0, rev: 0, profit: 0 });
     for (const t of A.IDX.sorted) {
       if (t.deleted) continue;
       const mk = A.monthKey(t.date), M = st.months.get(mk);
-      let rev = 0, cost = 0;
-      if (t.items && t.type === 'in') { rev = t.total || t.cents; for (const i of t.items) cost += (i.c || 0) * i.q; }
-      if (M) { if (t.type === 'in') M.in += t.cents; else M.out += t.cents; M.rev += rev; M.profit += rev - cost; }
+      let rev = 0, prof = 0, revC = 0, shares = null;
+      if (t.items && t.type === 'in') { rev = t.total || t.cents; shares = itemShares(t); t.items.forEach((i, k) => { if (i.c) { prof += shares[k] - i.c * i.q; revC += shares[k]; } }); }
+      if (M) { if (t.type === 'in') M.in += t.cents; else M.out += t.cents; M.rev += rev; M.profit += prof; }
       if (t.date < start) { if (mk < curMk - 12) break; continue; }
       if (t.type === 'in') st.cashIn += t.cents; else { st.cashOut += t.cents; const k = t.reason || 'بدون سبب'; st.byReason.set(k, (st.byReason.get(k) || 0) + t.cents); }
       if (t.items && t.type === 'in') {
-        st.sales++; st.salesRev += rev; st.salesCost += cost;
-        let base = 0; for (const i of t.items) base += i.u * i.q;
-        const f = base ? rev / base : 1;
+        st.sales++; st.salesRev += rev; st.profit += prof; st.revCosted += revC;
         const d = new Date(t.date); st.weekday[d.getDay()] += rev; st.hours[d.getHours()] += rev;
-        for (const i of t.items) {
+        for (const [k, i] of t.items.entries()) {
           st.units += i.q;
-          const r = i.u * i.q * f;
-          const p = st.byProd.get(i.p) || { name: i.n, q: 0, rev: 0, profit: 0 }; p.q += i.q; p.rev += r; p.profit += r - (i.c || 0) * i.q; st.byProd.set(i.p, p);
+          const r = shares[k];
+          const p = st.byProd.get(i.p) || { name: i.n, q: 0, rev: 0, profit: 0 }; p.q += i.q; p.rev += r; if (i.c) p.profit += r - i.c * i.q; st.byProd.set(i.p, p);
           const prod = productById(i.p), top = prod ? rootOf(prod.nodeId) : null, cat = top ? top.name : 'بدون صنف';
           st.byCat.set(cat, (st.byCat.get(cat) || 0) + r);
         }
@@ -709,7 +714,8 @@
   let topBy = 'q';
   function renderStats() {
     const st = computeStats(), d = derive();
-    const profit = st.salesRev - st.salesCost, avg = st.sales ? Math.round(st.salesRev / st.sales) : 0;
+    const profit = Math.round(st.profit), avg = st.sales ? Math.round(st.salesRev / st.sales) : 0;
+    const partial = st.revCosted < st.salesRev - 1;
     const credit = d.credits.filter(c => c.open).reduce((s, c) => s + c.remaining, 0);
     let stockVal = 0; for (const p of C.products) stockVal += Math.max(0, d.stock.get(p.id) || 0) * (p.cost || 0);
     const prods = [...st.byProd.values()].sort((a, b) => topBy === 'q' ? b.q - a.q : b.rev - a.rev).slice(0, 8);
@@ -721,7 +727,7 @@
     $('#statsBody').innerHTML = `
       <div class="kpi-grid">
         <div class="kpi big gold"><small>المبيعات</small><b dir="ltr">${m(st.salesRev)}</b><em>${st.sales} عملية بيع</em></div>
-        <div class="kpi big"><small>ربح المبيعات</small><b dir="ltr" class="${profit >= 0 ? 'in' : 'out'}">${m(profit)}</b><em>${st.salesRev ? Math.round(profit / st.salesRev * 100) + '% هامش' : '—'}</em></div>
+        <div class="kpi big"><small>ربح المبيعات</small><b dir="ltr" class="${profit >= 0 ? 'in' : 'out'}">${st.revCosted ? m(profit) : '—'}</b><em>${st.revCosted ? Math.round(profit / st.revCosted * 100) + '% هامش' + (partial ? ' · للمنتوجات بثمن شراء' : '') : 'أضف ثمن الشراء للمنتوجات لحساب الربح'}</em></div>
         <div class="kpi"><small>القطع المباعة</small><b>${st.units.toLocaleString('en-US')}</b></div>
         <div class="kpi"><small>متوسط البيع</small><b dir="ltr">${m(avg)}</b></div>
         <div class="kpi"><small>كل الداخل</small><b dir="ltr" class="in">${m(st.cashIn)}</b></div>
@@ -767,6 +773,7 @@
     return h;
   };
   SHOP.onReasons = () => { if (S.add && A.openSheet === '#addSheet') return; renderReasonChips(); };
+  SHOP.form = (o) => form(o);
   SHOP.openAdd = (type, opts) => { loadCols().then(() => openAdd(type, opts)); };
   SHOP.render = async view => {
     await loadCols();

@@ -648,3 +648,28 @@ a.btn { text-decoration: none; color: inherit; }
 .wd span { align-self: end; border-radius: 8px 8px 4px 4px; background: var(--fill2); transition: height .6s var(--ease-out); }
 .wd.best span { background: var(--gold-grad); }
 .wd small { font-size: 11px; color: var(--muted); }
+
+/* v2.1 */
+details.adv { margin: 2px 0 12px; border: 1px dashed var(--line); border-radius: 14px; padding: 4px 12px; }
+details.adv[open] { padding-bottom: 6px; }
+details.adv summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px; color: var(--gold); font-size: 13.5px; font-weight: 600; padding: 8px 0; }
+details.adv summary::-webkit-details-marker { display: none; }
+details.adv summary .ic { width: 16px; height: 16px; transition: transform .25s; }
+details.adv[open] summary .ic { transform: rotate(45deg); }
+.f-hint { display: block; margin-top: 4px; font-size: 11.5px; }
+.sec-btns { display: flex; gap: 6px; }
+.sec-state { color: var(--in); font-size: 11.5px; margin-inline-start: 4px; }
+.qr-box { width: min(260px, 72vw); margin: 4px auto 12px; padding: 10px; background: #fff; border-radius: 18px; box-shadow: 0 10px 30px -12px var(--shadow-c); }
+.qr-box svg { display: block; width: 100%; height: auto; }
+.qr-steps { margin: 0 0 10px; padding-inline-start: 22px; font-size: 13.5px; line-height: 1.9; }
+.warn-text { color: var(--out); display: flex; align-items: center; justify-content: center; gap: 6px; }
+.warn-text .ic { width: 15px; height: 15px; }
+
+/* phones added with a QR: sensitive sync settings are hidden to avoid accidental changes */
+.joined-only { display: none !important; }
+#view-set-sync.joined .joined-only { display: flex !important; }
+#view-set-sync.joined .owner-only { display: none !important; }
+.joined-card { align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: var(--in-bg); }
+.joined-card b { display: block; font-size: 14.5px; } .joined-card small { color: var(--muted); font-size: 12.5px; }
+.jc-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--in); color: #fff; flex: none; }
+#view-set-sync.joined #leaveAccount { justify-content: center; }
